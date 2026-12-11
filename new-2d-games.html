@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>New 2D Games</title>
+<meta name="claude:search" content="Three original 2D arcade games on a canvas: Gravity Flip runner, Orbit Switch and Twin Mirror. Tap, click or use arrow keys. Neon shapes on a dark board, works on phone and desktop.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fdf3d8;--ink:#1d2433;--card:#fffdf6;--a:#2f6fed;--b:#ef476f;--line:#1d2433;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171b2b;--ink:#f4efe0;--card:#222842;--line:#f4efe0}}
+:root[data-theme="dark"]{--bg:#171b2b;--ink:#f4efe0;--card:#222842;--line:#f4efe0}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;min-height:100vh}
+main{max-width:480px;margin:0 auto;padding:20px 16px 40px;text-align:center}
+h1{font-size:2rem;margin:4px 0 16px}
+nav{display:flex;gap:8px;justify-content:center;margin-bottom:14px;flex-wrap:wrap}
+nav button{font:inherit;font-weight:700;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:12px;padding:8px 14px;cursor:pointer;box-shadow:3px 3px 0 var(--line)}
+nav button[aria-selected="true"]{background:var(--a);color:#fff}
+button:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.info{display:flex;justify-content:space-between;margin:0 4px 8px;font-weight:700}
+.help{font-size:.92rem;margin:0 0 10px;min-height:2.6em}
+canvas{width:100%;max-width:400px;aspect-ratio:1;background:#12172b;border:3px solid var(--line);border-radius:12px;touch-action:none;display:block;margin:0 auto}
+</style>
+</head>
+<body>
+<main>
+<h1>New 2D Games</h1>
+<nav role="tablist">
+<button role="tab" aria-selected="true" data-g="flip">Gravity Flip</button>
+<button role="tab" aria-selected="false" data-g="orbit">Orbit Switch</button>
+<button role="tab" aria-selected="false" data-g="twin">Twin Mirror</button>
+</nav>
+<p class="help" id="help"></p>
+<div class="info"><span>Score: <b id="sc">0</b></span><span>Best: <b id="bs">0</b></span></div>
+<canvas id="cv" width="400" height="400" tabindex="0" aria-label="game board"></canvas>
+</main>
+<script>
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const best={flip:0,orbit:0,twin:0};
+const keys={};
+function msg(t,s){cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(0,0,400,400);cx.fillStyle='#fff';cx.textAlign='center';
+  cx.font='bold 30px sans-serif';cx.fillText(t,200,185);cx.font='18px sans-serif';cx.fillText(s,200,220)}
+function dot(x,y,r,c){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
+
+// ---------- Gravity Flip ----------
+const flip={help:'Tap / Space / click se gravity ulti karo. Floor aur chhat ke kaanton se bacho.',
+init(){this.y=356;this.vy=0;this.d=1;this.obs=[];this.s=0;this.next=50;this.over=false},
+act(){if(this.over)return this.init();this.d=-this.d;this.vy*=.3},
+update(){if(this.over)return;
+  this.s++;const sp=4+this.s/500;
+  this.vy+=this.d*.6;this.y+=this.vy;
+  if(this.y>=356){this.y=356;this.vy=0}if(this.y<=20){this.y=20;this.vy=0}
+  if(--this.next<=0){const top=Math.random()<.5,h=rnd(40,110);
+    this.obs.push({x:400,w:28,h,y:top?20:380-h,top});this.next=rnd(45,85)*4/sp}
+  this.obs.forEach(o=>o.x-=sp);this.obs=this.obs.filter(o=>o.x>-40);
+  for(const o of this.obs)if(80<o.x+o.w&&104>o.x&&this.y<o.y+o.h&&this.y+24>o.y)this.over=true},
+score(){return Math.floor(this.s/10)},
+draw(){cx.fillStyle='#12172b';cx.fillRect(0,0,400,400);
+  cx.fillStyle='#2f6fed';cx.fillRect(0,0,400,20);cx.fillRect(0,380,400,20);
+  this.obs.forEach(o=>{cx.fillStyle='#ef476f';cx.beginPath();
+    if(o.top){cx.moveTo(o.x,o.y);cx.lineTo(o.x+o.w,o.y);cx.lineTo(o.x+o.w/2,o.y+o.h)}
+    else{cx.moveTo(o.x,o.y+o.h);cx.lineTo(o.x+o.w,o.y+o.h);cx.lineTo(o.x+o.w/2,o.y)}
+    cx.fill()});
+  cx.fillStyle='#ffc233';cx.fillRect(80,this.y,24,24);
+  cx.fillStyle='#12172b';cx.fillRect(92,this.y+(this.d>0?14:4),6,6);
+  if(this.over)msg('Game over','Tap karke dobara khelo')}};
+
+// ---------- Orbit Switch ----------
+const R=[70,140];
+const orbit={help:'Tap / Space se andar ya bahar wali ring par jao. Peele stars lo, laal gole se bacho.',
+init(){this.a=0;this.ring=0;this.n=0;this.over=false;this.hz=[];this.star=null;this.newStar();this.addHz()},
+newStar(){this.star={r:Math.floor(Math.random()*2),a:rnd(0,6.28)}},
+addHz(){this.hz.push({r:Math.floor(Math.random()*2),a:this.a+3.14+rnd(-.3,.3),s:(Math.random()<.5?-1:1)*rnd(.015,.03)})},
+pos(r,a){return[200+R[r]*Math.cos(a),200+R[r]*Math.sin(a)]},
+act(){if(this.over)return this.init();this.ring=1-this.ring},
+update(){if(this.over)return;
+  this.a+=Math.min(.03+this.n*.0012,.055);
+  this.hz.forEach(h=>h.a+=h.s);
+  const[px,py]=this.pos(this.ring,this.a),[sx,sy]=this.pos(this.star.r,this.star.a);
+  if(Math.hypot(px-sx,py-sy)<20){this.n++;this.newStar();if(this.n%3===0&&this.hz.length<6)this.addHz()}
+  for(const h of this.hz){const[hx,hy]=this.pos(h.r,h.a);if(Math.hypot(px-hx,py-hy)<17)this.over=true}},
+score(){return this.n},
+draw(){cx.fillStyle='#12172b';cx.fillRect(0,0,400,400);
+  cx.strokeStyle='#3b4468';cx.lineWidth=2;R.forEach(r=>{cx.beginPath();cx.arc(200,200,r,0,7);cx.stroke()});
+  dot(200,200,6,'#3b4468');
+  let[x,y]=this.pos(this.star.r,this.star.a);dot(x,y,9,'#ffc233');
+  this.hz.forEach(h=>{[x,y]=this.pos(h.r,h.a);dot(x,y,11,'#ef476f')});
+  [x,y]=this.pos(this.ring,this.a);dot(x,y,11,'#2f9fff');dot(x,y,5,'#fff');
+  if(this.over)msg('Game over','Tap karke dobara khelo')}};
+
+// ---------- Twin Mirror ----------
+const twin={help:'Dono ball ulti disha mein chalte hain. Left/Right keys ya ungli ghumao. Sone ke sikke pakdo, bomb se bacho.',
+init(){this.p=100;this.it=[];this.n=0;this.life=3;this.t=0;this.over=false},
+act(){if(this.over)this.init()},
+move(x){const l=x<200?x:400-x;this.p=Math.max(14,Math.min(186,l))},
+update(){if(this.over)return;
+  this.t++;
+  if(keys.ArrowLeft)this.p=Math.max(14,this.p-5);
+  if(keys.ArrowRight)this.p=Math.min(186,this.p+5);
+  if(this.t%Math.max(18,38-this.n/2)===0)this.it.push({h:Math.random()<.5?0:1,x:rnd(15,185),y:-10,bomb:Math.random()<.4});
+  const vy=2.5+Math.min(this.n/40,3.5);
+  this.it.forEach(i=>i.y+=vy);
+  const pl=[this.p,400-this.p];
+  this.it=this.it.filter(i=>{
+    const ix=i.h?200+i.x:i.x;
+    if(pl.some(px=>Math.abs(ix-px)<24)&&Math.abs(i.y-370)<24){if(i.bomb){if(--this.life<=0)this.over=true}else this.n++;return false}
+    return i.y<420});},
+score(){return this.n},
+draw(){cx.fillStyle='#12172b';cx.fillRect(0,0,400,400);
+  cx.strokeStyle='#3b4468';cx.lineWidth=2;cx.beginPath();cx.moveTo(200,0);cx.lineTo(200,400);cx.stroke();
+  this.it.forEach(i=>{const x=i.h?200+i.x:i.x;
+    if(i.bomb){dot(x,i.y,11,'#ef476f');cx.strokeStyle='#fff';cx.lineWidth=3;cx.beginPath();cx.moveTo(x-5,i.y-5);cx.lineTo(x+5,i.y+5);cx.moveTo(x+5,i.y-5);cx.lineTo(x-5,i.y+5);cx.stroke()}
+    else dot(x,i.y,9,'#ffc233')});
+  dot(this.p,375,14,'#2f9fff');dot(400-this.p,375,14,'#06c79b');
+  cx.fillStyle='#fff';cx.textAlign='left';cx.font='bold 16px sans-serif';cx.fillText('Jaan: '+'♥'.repeat(Math.max(this.life,0)),10,24);
+  if(this.over)msg('Game over','Tap karke dobara khelo')}};
+
+// ---------- Engine ----------
+const G={flip,orbit,twin};let cur='flip',acc=0,last=0;
+function pick(n){cur=n;document.getElementById('help').textContent=G[n].help;G[n].init();
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.g===n))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>pick(b.dataset.g));
+document.addEventListener('keydown',e=>{
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();
+  keys[e.key]=true;
+  if(!e.repeat&&(e.key===' '||e.key==='ArrowUp'||e.key==='ArrowDown'))G[cur].act()});
+document.addEventListener('keyup',e=>keys[e.key]=false);
+const px=e=>{const r=cv.getBoundingClientRect();return(e.clientX-r.left)*400/r.width};
+cv.addEventListener('pointerdown',e=>{cv.focus();if(cur==='twin')twin.move(px(e));G[cur].act()});
+cv.addEventListener('pointermove',e=>{if(cur==='twin'&&(e.buttons||e.pointerType==='touch'))twin.move(px(e))});
+function loop(ts){
+  acc+=Math.min(ts-last,100);last=ts;
+  const g=G[cur];
+  while(acc>=16.67){g.update();acc-=16.67}
+  g.draw();
+  const s=g.score();if(s>best[cur])best[cur]=s;
+  document.getElementById('sc').textContent=s;document.getElementById('bs').textContent=best[cur];
+  requestAnimationFrame(loop)}
+pick('flip');requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>
